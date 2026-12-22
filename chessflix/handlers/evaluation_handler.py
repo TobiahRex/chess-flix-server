@@ -1,5 +1,7 @@
 import chess
 
+from services.move_story import narrate
+
 
 def terminal_score(board):
     outcome = board.outcome()
@@ -23,11 +25,15 @@ class EvaluationHandler:
         self.engine = engine
         self.radar = radar
 
-    def score(self, board):
-        return terminal_score(board) or engine_score(self.engine.analyse(board)[0])
+    def assessment(self, board):
+        terminal = terminal_score(board)
+        if terminal:
+            return terminal, []
+        info = self.engine.analyse(board)[0]
+        return engine_score(info), info['pv'][:5]
 
     def position(self, board):
-        score = self.score(board)
+        score, _ = self.assessment(board)
         return {'evaluation': score['value'], 'score': score, 'radar_features': self.radar.features(board)}
 
     def game(self, board, moves):
@@ -43,31 +49,40 @@ class EvaluationHandler:
                 raise ValueError(f'Illegal move at ply {index + 1}.') from exc
             parsed_moves.append(move)
 
-        yield 'start', self.score(board)
+        score, line = self.assessment(board)
+        yield 'start', score
         for move in parsed_moves:
+            before = board.copy(stack=False)
+            preferred = [step.uci() for step in line]
             board.push(move)
-            yield 'ply', self.position(board)
-
-    def previews(self, board, count, length):
-        if board.is_game_over():
-            return
-        for candidate in self.engine.analyse(board, count):
-            position = board.copy()
-            move = candidate['pv'][0]
-            moves, scores, features = [], [], []
-            for _ in range(length):
-                moves.append(move.uci())
-                position.push(move)
-                score = terminal_score(position)
-                if score is None:
-                    info = self.engine.analyse(position)[0]
-                    score = engine_score(info)
-                    move = info['pv'][0]
-                scores.append(score)
-                features.append(self.radar.features(position))
-                if position.is_game_over():
-                    break
-            yield 'line', {
-                'startingPosition': board.fen(), 'moves': moves, 'scores': scores,
-                'evaluations': [score['value'] for score in scores], 'radar_features': features,
+            score, line = self.assessment(board)
+            title, detail = narrate(before, move, board, line[0] if line else None)
+            yield 'ply', {
+                'evaluation': score['value'], 'score': score, 'radar_features': self.radar.features(board),
+                'story': {'title': title, 'detail': detail, 'preferred': preferred,
+                          'reply': [step.uci() for step in line]},
             }
+
+    def candidates(self, board, count):
+        if board.is_game_over():
+            return []
+        return [info['pv'][0].uci() for info in self.engine.analyse(board, count)]
+
+    def variation(self, board, first, length):
+        position = board.copy()
+        move = position.parse_uci(first)
+        moves, scores, features = [], [], []
+        for _ in range(length):
+            position.push(move)
+            moves.append(move.uci())
+            score, line = self.assessment(position)
+            scores.append(score)
+            features.append(self.radar.features(position))
+            if not line:
+                break
+            move = line[0]
+            yield 'checkpoint', None
+        yield 'line', {
+            'startingPosition': board.fen(), 'moves': moves, 'scores': scores,
+            'evaluations': [score['value'] for score in scores], 'radar_features': features,
+        }

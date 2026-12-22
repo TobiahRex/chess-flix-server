@@ -9,11 +9,12 @@ type Projection struct {
 	Scores      []json.RawMessage
 	Evaluations []int
 	Features    []json.RawMessage
+	Stories     []json.RawMessage
 	Lines       []json.RawMessage
 }
 
 func NewProjection() *Projection {
-	return &Projection{Scores: []json.RawMessage{}, Evaluations: []int{}, Features: []json.RawMessage{}, Lines: []json.RawMessage{}}
+	return &Projection{Scores: []json.RawMessage{}, Evaluations: []int{}, Features: []json.RawMessage{}, Stories: []json.RawMessage{}, Lines: []json.RawMessage{}}
 }
 func (p *Projection) Apply(e Event) error {
 	switch e.Type {
@@ -25,6 +26,7 @@ func (p *Projection) Apply(e Event) error {
 		p.Lines = append(p.Lines, e.Data)
 	case "ply":
 		var move struct {
+			Story      json.RawMessage
 			Score      json.RawMessage
 			Evaluation int
 			Features   json.RawMessage `json:"radar_features"`
@@ -35,6 +37,7 @@ func (p *Projection) Apply(e Event) error {
 		p.Scores = append(p.Scores, move.Score)
 		p.Evaluations = append(p.Evaluations, move.Evaluation)
 		p.Features = append(p.Features, move.Features)
+		p.Stories = append(p.Stories, move.Story)
 	}
 	return nil
 }
@@ -45,5 +48,5 @@ func (p *Projection) Result(kind string) any {
 	case "previews":
 		return p.Lines
 	}
-	return map[string]any{"initialScore": p.Initial, "scores": p.Scores, "evaluations": p.Evaluations, "radar_features": p.Features}
+	return map[string]any{"initialScore": p.Initial, "scores": p.Scores, "evaluations": p.Evaluations, "radar_features": p.Features, "stories": p.Stories}
 }

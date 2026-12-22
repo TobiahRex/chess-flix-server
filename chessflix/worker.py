@@ -34,8 +34,16 @@ def analyze(handler, kind, data):
         if not isinstance(moves, list) or not all(isinstance(move, str) for move in moves):
             raise ValueError('Provide a list of UCI moves.')
         yield from handler.game(board, moves)
-    elif kind == 'previews':
-        yield from handler.previews(board, option(data, 'previewCount', 6), option(data, 'depth', 40))
+    elif kind in ('previews', 'candidates'):
+        length = option(data, 'depth', 40)
+        moves = handler.candidates(board, option(data, 'previewCount', 6))
+        if kind == 'candidates' or data.get('progressive') is True:
+            yield 'candidates', {'startingPosition': board.fen(), 'moves': moves}
+        if kind == 'previews':
+            for first in moves:
+                yield from handler.variation(board, first, length)
+    elif kind == 'variation':
+        yield from handler.variation(board, data['first'], option(data, 'depth', 40))
     else:
         raise ValueError('Unknown study type.')
 
@@ -53,7 +61,12 @@ def main():
             try:
                 command = json.loads(line)
                 for kind, data in analyze(handler, command['kind'], command['body']):
-                    emit(kind, data)
+                    if kind != 'checkpoint':
+                        emit(kind, data)
+                    if command.get('cooperative'):
+                        emit('checkpoint')
+                        if sys.stdin.readline().strip() != 'continue':
+                            break
                 emit('done')
             except ValueError as error:
                 emit('invalid', str(error))

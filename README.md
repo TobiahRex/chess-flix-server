@@ -21,3 +21,13 @@ The default port is 5001. Set `STOCKFISH_PATH`, `STOCKFISH_HASH_MB`, `STOCKFISH_
 Scores are from White’s perspective. Centipawn scores use `type: cp`. A mate score includes the winner and signed distance, with zero indicating checkmate on the board. The twelve radar features are normalized position heuristics. Their reference statistics were computed from 984 standard games in a 1,000-game archive sample.
 
 Run `go test -race ./...` for the reactive coordinator and `PYTHONPATH=chessflix .venv/bin/python -m unittest discover -s tests` for the real-engine cases. Offline calibration and plotting use `requirements-plot.txt` and the module `services.radar_training` with `PYTHONPATH=chessflix`.
+
+## Search latency and worker sizing
+
+Set `CHESS_WORKERS` to the maximum number of independent searches the Go service can run at once. Each worker has its own Python adapter, native Stockfish process, hash table and search threads. The default is one worker. For two CPU cores, one configuration to measure is `CHESS_WORKERS=2 STOCKFISH_THREADS=1 STOCKFISH_HASH_MB=64`. Go dispatches independent candidate lines in rank order and returns the results in their original order.
+
+A streaming preview request can set `progressive: true` to receive a `candidates` event with the ranked legal first moves as soon as the initial search completes. The `line` events follow with full continuations and scores. A game's `ply` event includes a plain-language `story`, the preferred continuation before the move, and the reply line afterward. These use the principal variations already computed for the scores. The JSON game result includes the same information in `stories`, aligned by ply.
+
+The service warms the opening position on startup. Each worker caches 1,024 recent search results, keyed by root position, reversible history and number of lines. Disconnecting a client releases its subscription. When the last subscriber leaves, a running worker can stop at a ply boundary and keep its loaded engine for the next study. A stuck canceled worker has a three-second grace period before it is terminated.
+
+Run `go run ./bench/sidecar > samples.csv` from the repository root to compare the Go UCI path, Python engine adapter, and full position evaluator on the installed Stockfish. The benchmark sets one engine thread and a 128 MiB hash per run, alternates launch order, and records elapsed time, best move and node count. Position zero includes process startup. Subsequent positions use the warm process.

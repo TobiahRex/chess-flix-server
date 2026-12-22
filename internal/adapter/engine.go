@@ -9,8 +9,8 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"sync"
 	"syscall"
+	"time"
 
 	"github.com/TobiahRex/chess-flix-server/internal/study"
 )
@@ -86,16 +86,28 @@ func (e *Engine) Run(ctx context.Context, cmd study.Command, emit func(study.Eve
 		}
 	}
 	pid := e.cmd.Process.Pid
-	var interrupted sync.WaitGroup
-	interrupted.Add(1)
-	stopCancel := context.AfterFunc(ctx, func() { defer interrupted.Done(); syscall.Kill(-pid, syscall.SIGKILL) })
-	defer func() {
-		if !stopCancel() {
-			interrupted.Wait()
-			e.stop()
+	// A normal cancellation stops at the next ply and preserves the warm engine.
+	// A stuck subprocess is still bounded when no checkpoint arrives.
+	stopWatch, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		select {
+		case <-stopWatch:
+			return
+		case <-ctx.Done():
+		}
+		select {
+		case <-stopWatch:
+		case <-time.After(3 * time.Second):
+			syscall.Kill(-pid, syscall.SIGKILL)
 		}
 	}()
-	if err := json.NewEncoder(e.input).Encode(cmd); err != nil {
+	defer func() { close(stopWatch); <-stopped }()
+	message := struct {
+		study.Command
+		Cooperative bool `json:"cooperative"`
+	}{cmd, true}
+	if err := json.NewEncoder(e.input).Encode(message); err != nil {
 		e.stop()
 		return err
 	}
@@ -113,10 +125,23 @@ func (e *Engine) Run(ctx context.Context, cmd study.Command, emit func(study.Eve
 			e.stop()
 			return err
 		}
-		emit(event)
+		if event.Type == "checkpoint" {
+			instruction := "continue"
+			if ctx.Err() != nil {
+				instruction = "cancel"
+			}
+			if _, err := fmt.Fprintln(e.input, instruction); err != nil {
+				e.stop()
+				return err
+			}
+			continue
+		}
+		if ctx.Err() == nil {
+			emit(event)
+		}
 		switch event.Type {
 		case "done", "error", "invalid":
-			return nil
+			return ctx.Err()
 		}
 	}
 }

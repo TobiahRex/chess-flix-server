@@ -21,7 +21,7 @@ class AnalysisTests(unittest.TestCase):
         cls.engine.reset()
 
     def events(self, kind, **body):
-        return list(analyze(self.handler, kind, body))
+        return [(event, data) for event, data in analyze(self.handler, kind, body) if event != "checkpoint"]
 
     def test_terminal_and_short_variations(self):
         fen = '7k/8/5KQ1/8/8/8/8/8 w - - 0 1'
@@ -56,3 +56,30 @@ class AnalysisTests(unittest.TestCase):
         for move in ('0000', 'e2e5'):
             with self.assertRaisesRegex(ValueError, 'ply 1'):
                 self.events('game', fen=chess.STARTING_FEN, moves=[move])
+
+    def test_story_and_engine_evidence_share_the_correct_root(self):
+        board = chess.Board()
+        moves = ['f2f3', 'e7e5', 'g2g4', 'd8h4']
+        events = self.events('game', fen=board.fen(), moves=moves)
+        for uci, (_, item) in zip(moves, events[1:]):
+            preferred = board.copy()
+            for step in item['story']['preferred']:
+                preferred.push_uci(step)
+            board.push_uci(uci)
+            reply = board.copy()
+            for step in item['story']['reply']:
+                reply.push_uci(step)
+        self.assertIn('checkmate in one move with the queen', events[3][1]['story']['detail'])
+        self.assertEqual(events[3][1]['story']['reply'][0], 'd8h4')
+        self.assertEqual(events[4][1]['story']['reply'], [])
+
+    def test_repetition_history_is_part_of_the_search_key(self):
+        board = chess.Board()
+        for move in ['g1f3', 'g8f6', 'f3g1', 'f6g8']:
+            board.push_uci(move)
+        self.engine.analyse(board)
+        misses = self.engine._cached.cache_info().misses
+        self.engine.analyse(chess.Board(board.fen()))
+        self.assertEqual(self.engine._cached.cache_info().misses, misses + 1)
+        self.engine.analyse(board)
+        self.assertEqual(self.engine._cached.cache_info().misses, misses + 1)
