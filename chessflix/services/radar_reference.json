@@ -1,0 +1,90 @@
+{
+    "username": "MagnusCarlsen",
+    "game_count": 984,
+    "trained_stats": {
+        "material_balance": {
+            "std_dev": 11.587124330022386,
+            "mean": 25.60408941750678,
+            "mode": 39,
+            "max": 39,
+            "min": 0
+        },
+        "piece_mobility": {
+            "std_dev": 4.98768420830139,
+            "mean": 13.349958750364346,
+            "mode": 10.934981684981684,
+            "max": 25.192307692307697,
+            "min": 0
+        },
+        "space": {
+            "std_dev": 7.1459564592176,
+            "mean": 31.438546195491217,
+            "mode": 35,
+            "max": 53,
+            "min": 3
+        },
+        "pawn_structure_health": {
+            "std_dev": 21.003768428765373,
+            "mean": 54.159667349815784,
+            "mode": 80,
+            "max": 80,
+            "min": 0
+        },
+        "attacked_pieces": {
+            "std_dev": 2.918470458933223,
+            "mean": 1.8505028846267755,
+            "mode": 0,
+            "max": 49,
+            "min": 0
+        },
+        "strong_threats": {
+            "std_dev": 1.3411816717293192,
+            "mean": 0.30329747787663036,
+            "mode": 0,
+            "max": 46,
+            "min": 0
+        },
+        "central_control": {
+            "std_dev": 6.758241227810451,
+            "mean": 8.983568881570374,
+            "mode": 0,
+            "max": 60,
+            "min": 0
+        },
+        "kingside_attack": {
+            "std_dev": 6.7058077827721165,
+            "mean": 3.396532524611138,
+            "mode": 0,
+            "max": 105,
+            "min": 0
+        },
+        "queenside_attack": {
+            "std_dev": 8.31777038092634,
+            "mean": 4.569085922784406,
+            "mode": 0,
+            "max": 103,
+            "min": 0
+        },
+        "king_safety": {
+            "std_dev": 4.949173040112656,
+            "mean": 2.2741668937249,
+            "mode": 0,
+            "max": 63.0,
+            "min": 0
+        },
+        "checks_captures_threats": {
+            "std_dev": 0.3824547086006967,
+            "mean": 0.974867615177757,
+            "mode": 0.5,
+            "max": 3.0,
+            "min": 0.0
+        },
+        "tactical_opps": {
+            "std_dev": 0.5405670786614596,
+            "mean": 0.5046586426261358,
+            "mode": 0.16666666666666666,
+            "max": 16.20766129032258,
+            "min": 0.0
+        }
+    }
+}

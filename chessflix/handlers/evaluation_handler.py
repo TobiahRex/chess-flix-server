@@ -1,81 +1,81 @@
-from services.radar_service import RadarService
+import chess
+import chess.engine
+
+
+def terminal_score(board):
+    outcome = board.outcome()
+    if outcome is None:
+        return None
+    if outcome.winner is None:
+        return {'type': 'cp', 'value': 0}
+    return {'type': 'mate', 'value': 0, 'winner': 'white' if outcome.winner else 'black'}
+
+
+def engine_score(info):
+    score = info['score'].white()
+    if score.is_mate():
+        distance = score.mate()
+        return {'type': 'mate', 'value': distance, 'winner': 'white' if score > chess.engine.Cp(0) else 'black'}
+    return {'type': 'cp', 'value': score.score()}
 
 
 class EvaluationHandler:
-    def __init__(self, *args, **kwargs):
-        self.stockfish_service = kwargs.get('stockfish_service')
-        self.radar_service = kwargs.get('radar_service')
+    def __init__(self, engine, radar):
+        self.engine = engine
+        self.radar = radar
 
-    @staticmethod
-    def build(stockfish_service):
-        radar_service = RadarService.build(
-            stockfish_service,
-            stats_file='trained_stats_MagnusCarlsen_1000_2023-06-26.json',
-            normalize_scores=True)
-        return EvaluationHandler(
-            stockfish_service=stockfish_service,
-            radar_service=radar_service
-        )
+    def position(self, board):
+        score = terminal_score(board) or engine_score(self.engine.analyse(board)[0])
+        return {'evaluation': score['value'], 'score': score, 'radar_features': self.radar.features(board)}
 
-    def calculate_game_evaluations(self, fen, moves):
-        results = {
-            'evaluations': [],
-            'radar_features': []
-        }
-        stockfish = self.stockfish_service.get_stockfish()
-        stockfish.set_fen_position(fen)
+    def game(self, board, moves):
+        # Validate the whole line before scheduling engine work.
+        validation_board = board.copy()
+        parsed_moves = []
         for move in moves:
-            stockfish.make_moves_from_current_position([move])
-            curr_fen = stockfish.get_fen_position()
-            results['evaluations'].append(
-                stockfish.get_evaluation().get('value'))
-            results['radar_features'].append(
-                self.radar_service.get_features_by_fen(curr_fen))
-        return results
-
-    def calculate_position_evaluation(self, fen):
-        stockfish = self.stockfish_service.get_stockfish()
-        stockfish.set_fen_position(fen)
-        evaluation = stockfish.get_evaluation().get('value')
-        radar_features = self.radar_service.get_features_by_fen(fen)
+            try:
+                parsed = validation_board.parse_uci(move)
+                if not parsed:
+                    raise ValueError('Null move')
+                validation_board.push(parsed)
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise chess.InvalidMoveError(f'Illegal move at ply {len(parsed_moves) + 1}.') from exc
+            parsed_moves.append(parsed)
+        initial_score = terminal_score(board) or engine_score(self.engine.analyse(board)[0])
+        results = []
+        for move in parsed_moves:
+            board.push(move)
+            results.append(self.position(board))
         return {
-            'evaluation': evaluation,
-            'radar_features': radar_features,
+            'initialScore': initial_score,
+            'evaluations': [item['evaluation'] for item in results],
+            'scores': [item['score'] for item in results],
+            'radar_features': [item['radar_features'] for item in results],
         }
 
-    def generate_previews(self, fen, preview_count, depth):
-        stockfish = self.stockfish_service.get_stockfish()
-        stockfish.set_fen_position(fen)
-        previews = []
-        top_moves = self.stockfish_service.get_top_moves(fen, preview_count)
-
-        for start_move in top_moves:
-            stockfish.reset_engine_parameters()
-            stockfish.set_fen_position(fen)
-            preview = {
-                'startingPosition': fen,
-                'moves': [],
-                'evaluations': [],
-                'radar_features': []
-            }
-            start_move = start_move.get('Move')
-            preview['moves'].append(start_move)
-            stockfish.make_moves_from_current_position([start_move])
-            preview['evaluations'].append(
-                stockfish.get_evaluation().get('value'))
-            for _ in range(depth - 1):
-                best_move = stockfish.get_best_move()
-                preview['moves'].append(best_move)
-                stockfish.make_moves_from_current_position([best_move])
-                curr_fen = stockfish.get_fen_position()
-                preview['radar_features'].append(
-                    self.radar_service.get_features_by_fen(curr_fen))
-                preview['evaluations'].append(
-                    stockfish.get_evaluation().get('value'))
-                if not best_move:
-                    preview['moves'].append('')
-                    preview['evaluations'].append(0)
-                    continue
-            previews.append(preview)
-
-        return previews
+    def previews(self, board, count, length):
+        if board.is_game_over():
+            return []
+        lines = []
+        for candidate in self.engine.analyse(board, count):
+            position = board.copy()
+            move = candidate['pv'][0]
+            moves, scores, features = [], [], []
+            for _ in range(length):
+                moves.append(move.uci())
+                position.push(move)
+                score = terminal_score(position)
+                info = None
+                if score is None:
+                    info = self.engine.analyse(position)[0]
+                    score = engine_score(info)
+                scores.append(score)
+                features.append(self.radar.features(position))
+                if info is None:
+                    break
+                move = info['pv'][0]
+            lines.append({
+                'startingPosition': board.fen(), 'moves': moves, 'scores': scores,
+                'evaluations': [score['value'] for score in scores], 'radar_features': features,
+            })
+        return lines

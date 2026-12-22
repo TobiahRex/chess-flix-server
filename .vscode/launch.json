@@ -1,68 +1,21 @@
 {
-  // Use IntelliSense to learn about possible attributes.
-  // Hover to view descriptions of existing attributes.
-  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Python: Current File",
-      "type": "python",
-      "request": "launch",
-      "program": "${file}",
-      "console": "integratedTerminal",
-      "justMyCode": true,
-      "env": {
-        "PYTHONPATH": "/Users/tobiahrex/code/me/chess-flix-server"
-      }
-    },
-    {
-      "name": "W.Mac: Radar Svc",
-      "type": "python",
-      "request": "launch",
-      "program": "${workspaceFolder}/chessflix/services/radar_service.py",
-      "console": "integratedTerminal",
-      "justMyCode": true,
-      "env": {
-        "PYTHONPATH": "/Users/trex/code/me/chess-flix-server"
-      }
-    },
-    {
-      "name": "Air: Radar Svc",
-      "type": "python",
-      "request": "launch",
-      "program": "${workspaceFolder}/chessflix/services/radar_service.py",
-      "console": "integratedTerminal",
-      "justMyCode": true,
-      "env": {
-        "PYTHONPATH": "/Users/tobiahrex/code/me/chess-flix-server"
-      }
-    },
-    {
-      "name": "Test: ChessDotCom Svcs",
-      "type": "python",
-      "request": "launch",
-      "program": "${workspaceFolder}/chessflix/services/chess_dot_com_service.py",
-      "console": "integratedTerminal",
-      "justMyCode": true,
-      "env": {
-        "PYTHONPATH": "/Users/tobiahrex/code/me/chess-flix-server"
-      }
-    },
-    {
-      "name": "Chess-Flix-Server",
+      "name": "Chess Flix API",
       "type": "python",
       "request": "launch",
       "module": "flask",
-      "env": {
-        "FLASK_APP": "chessflix/server.py",
-        "FLASK_ENV": "development"
-      },
-      "args": [
-        "run",
-        "--no-debugger",
-        // "--no-reload"
-      ],
-      "jinja": true
+      "env": { "FLASK_APP": "server", "PYTHONPATH": "${workspaceFolder}/chessflix" },
+      "args": ["run", "--port", "5001", "--no-reload"]
+    },
+    {
+      "name": "Train position statistics",
+      "type": "python",
+      "request": "launch",
+      "module": "services.radar_training",
+      "env": { "PYTHONPATH": "${workspaceFolder}/chessflix" },
+      "args": ["MagnusCarlsen", "--limit", "1000"]
     }
   ]
 }

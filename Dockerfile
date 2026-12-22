@@ -17,7 +17,6 @@ COPY requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY chessflix ./chessflix
-COPY trained_stats_MagnusCarlsen_1000_2023-06-26.json ./trained_stats_MagnusCarlsen_1000_2023-06-26.json
 
 EXPOSE 10000
 CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 4 --timeout 180 server:app"]
