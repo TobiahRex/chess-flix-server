@@ -3,11 +3,11 @@
   "configurations": [
     {
       "name": "Chess Flix API",
-      "type": "python",
+      "type": "go",
       "request": "launch",
-      "module": "flask",
-      "env": { "FLASK_APP": "server", "PYTHONPATH": "${workspaceFolder}/chessflix" },
-      "args": ["run", "--port", "5001", "--no-reload"]
+      "program": "${workspaceFolder}/cmd/chessflix",
+      "cwd": "${workspaceFolder}",
+      "env": { "CHESS_PYTHON": "${workspaceFolder}/.venv/bin/python" }
     },
     {
       "name": "Train position statistics",

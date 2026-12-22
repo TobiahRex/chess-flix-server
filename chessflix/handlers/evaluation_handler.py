@@ -1,5 +1,4 @@
 import chess
-import chess.engine
 
 
 def terminal_score(board):
@@ -15,7 +14,7 @@ def engine_score(info):
     score = info['score'].white()
     if score.is_mate():
         distance = score.mate()
-        return {'type': 'mate', 'value': distance, 'winner': 'white' if score > chess.engine.Cp(0) else 'black'}
+        return {'type': 'mate', 'value': distance, 'winner': 'white' if distance > 0 else 'black'}
     return {'type': 'cp', 'value': score.score()}
 
 
@@ -24,39 +23,34 @@ class EvaluationHandler:
         self.engine = engine
         self.radar = radar
 
+    def score(self, board):
+        return terminal_score(board) or engine_score(self.engine.analyse(board)[0])
+
     def position(self, board):
-        score = terminal_score(board) or engine_score(self.engine.analyse(board)[0])
+        score = self.score(board)
         return {'evaluation': score['value'], 'score': score, 'radar_features': self.radar.features(board)}
 
     def game(self, board, moves):
-        # Validate the whole line before scheduling engine work.
         validation_board = board.copy()
         parsed_moves = []
-        for move in moves:
+        for index, text in enumerate(moves):
             try:
-                parsed = validation_board.parse_uci(move)
-                if not parsed:
+                move = validation_board.parse_uci(text)
+                if not move:
                     raise ValueError('Null move')
-                validation_board.push(parsed)
-            except (ValueError, TypeError, AttributeError) as exc:
-                raise chess.InvalidMoveError(f'Illegal move at ply {len(parsed_moves) + 1}.') from exc
-            parsed_moves.append(parsed)
-        initial_score = terminal_score(board) or engine_score(self.engine.analyse(board)[0])
-        results = []
+                validation_board.push(move)
+            except ValueError as exc:
+                raise ValueError(f'Illegal move at ply {index + 1}.') from exc
+            parsed_moves.append(move)
+
+        yield 'start', self.score(board)
         for move in parsed_moves:
             board.push(move)
-            results.append(self.position(board))
-        return {
-            'initialScore': initial_score,
-            'evaluations': [item['evaluation'] for item in results],
-            'scores': [item['score'] for item in results],
-            'radar_features': [item['radar_features'] for item in results],
-        }
+            yield 'ply', self.position(board)
 
     def previews(self, board, count, length):
         if board.is_game_over():
-            return []
-        lines = []
+            return
         for candidate in self.engine.analyse(board, count):
             position = board.copy()
             move = candidate['pv'][0]
@@ -65,17 +59,15 @@ class EvaluationHandler:
                 moves.append(move.uci())
                 position.push(move)
                 score = terminal_score(position)
-                info = None
                 if score is None:
                     info = self.engine.analyse(position)[0]
                     score = engine_score(info)
+                    move = info['pv'][0]
                 scores.append(score)
                 features.append(self.radar.features(position))
-                if info is None:
+                if position.is_game_over():
                     break
-                move = info['pv'][0]
-            lines.append({
+            yield 'line', {
                 'startingPosition': board.fen(), 'moves': moves, 'scores': scores,
                 'evaluations': [score['value'] for score in scores], 'radar_features': features,
-            })
-        return lines
+            }
