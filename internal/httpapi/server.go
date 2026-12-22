@@ -23,7 +23,7 @@ type API struct {
 	archive Archive
 }
 
-func Handler(studies *study.Service, archive Archive, origins []string) http.Handler {
+func Handler(studies, readings *study.Service, archive Archive, origins []string) http.Handler {
 	api := API{studies, archive}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "Server is running") })
@@ -34,6 +34,7 @@ func Handler(studies *study.Service, archive Archive, origins []string) http.Han
 		jsonResponse(w, 200, map[string]string{"message": "Stockfish reset"})
 	})
 	mux.HandleFunc("POST /eval/{kind}", api.analysis)
+	mux.HandleFunc("POST /position-reading", positionReading(readings))
 	mux.HandleFunc("GET /archive", func(w http.ResponseWriter, r *http.Request) {
 		api.archiveData(w, r, "tobiahsrex/games/archives", false)
 	})

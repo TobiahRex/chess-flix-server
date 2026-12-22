@@ -35,9 +35,11 @@ func main() {
 	}
 	engine := adapter.NewPool(workers...)
 	service := study.New(engine, 16<<20)
+	reader := adapter.NewPositionReader(service, &http.Client{Timeout: 30 * time.Second}, os.Getenv("CHESS_VISION_API_KEY"), env("CHESS_VISION_MODEL", "gpt-4.1-mini"))
+	readings := study.New(reader, 2<<20)
 	archive := adapter.Archive{Client: &http.Client{Timeout: 15 * time.Second}}
 	origins := strings.Split(env("CHESS_FLIX_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"), ",")
-	server := http.Server{Addr: env("HOST", "") + ":" + env("PORT", "5001"), Handler: httpapi.Handler(service, archive, origins), ReadHeaderTimeout: 10 * time.Second}
+	server := http.Server{Addr: env("HOST", "") + ":" + env("PORT", "5001"), Handler: httpapi.Handler(service, readings, archive, origins), ReadHeaderTimeout: 10 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	server.BaseContext = func(_ net.Listener) context.Context { return ctx }

@@ -33,3 +33,7 @@ A streaming preview request can set `progressive: true` to receive a `candidates
 The service warms the opening position on startup. Each worker caches 1,024 recent search results, keyed by root position, reversible history and number of lines. Disconnecting a client releases its subscription. When the last subscriber leaves, a running worker can stop at a ply boundary and keep its loaded engine for the next study. A stuck canceled worker has a three-second grace period before it is terminated.
 
 Run `go run ./bench/sidecar > samples.csv` from the repository root to compare the Go UCI path, Python engine adapter, and full position evaluator on the installed Stockfish. The benchmark sets one engine thread and a 128 MiB hash per run, alternates launch order, and records elapsed time, best move and node count. Position zero includes process startup. Subsequent positions use the warm process.
+
+### Vision position readings
+
+`POST /position-reading` accepts a starting FEN and the UCI moves up to the selected board. The worker verifies the line and renders a 512-pixel board PNG. The Go adapter sends the diagram and verified position facts to the OpenAI Responses API. Set `CHESS_VISION_API_KEY` on the API service; `CHESS_VISION_MODEL` defaults to `gpt-4.1-mini`. Only the board and chess facts leave the service. Concurrent identical readings share a request and completed readings are cached in memory.

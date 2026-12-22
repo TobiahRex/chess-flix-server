@@ -1,3 +1,5 @@
+import base64
+import struct
 import unittest
 from pathlib import Path
 
@@ -22,6 +24,26 @@ class AnalysisTests(unittest.TestCase):
 
     def events(self, kind, **body):
         return [(event, data) for event, data in analyze(self.handler, kind, body) if event != "checkpoint"]
+
+    def test_vision_scene_pairs_the_diagram_with_the_exact_selected_position(self):
+        moves = ['f2f3', 'e7e5', 'g2g4']
+        def scene(line):
+            [(kind, data)] = self.events('scene', fen=chess.STARTING_FEN, moves=line)
+            self.assertEqual(kind, 'scene')
+            png = base64.b64decode(data['png'], validate=True)
+            self.assertEqual(png[:8], bytes.fromhex('89504e470d0a1a0a'))
+            self.assertEqual(struct.unpack('>II', png[16:24]), (512, 512))
+            return data['facts'], png
+        threat, first = scene(moves)
+        self.assertEqual(threat['turn'], 'Black')
+        self.assertFalse(threat['in_check'])
+        self.assertEqual(threat['open_checking_line_after_possible_move']['piece'], 'queen')
+        mate, second = scene(moves + ['d8h4'])
+        self.assertNotEqual(first, second)
+        self.assertEqual(mate['outcome'], '0-1 (CHECKMATE)')
+        self.assertNotIn('possible_line', mate)
+        with self.assertRaises(ValueError):
+            scene(['e2e5'])
 
     def test_terminal_and_short_variations(self):
         fen = '7k/8/5KQ1/8/8/8/8/8 w - - 0 1'

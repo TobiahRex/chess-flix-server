@@ -29,6 +29,9 @@ def analyze(handler, kind, data):
         raise ValueError('The FEN describes an invalid chess position.')
     if kind == 'position':
         yield 'position', handler.position(board)
+    elif kind == 'scene':
+        from services.scene import reading_scene
+        yield 'scene', reading_scene(handler, board, data.get('moves', []))
     elif kind == 'game':
         moves = data.get('moves')
         if not isinstance(moves, list) or not all(isinstance(move, str) for move in moves):
