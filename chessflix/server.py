@@ -1,3 +1,6 @@
+import os
+import shutil
+
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 
@@ -5,15 +8,19 @@ from services.stockfish_service import StockfishService
 from handlers.evaluation_handler import EvaluationHandler
 
 app = Flask(__name__)
-CORS(app, origins=['http://localhost:3000'], allow_headers='Content-Type')
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('CHESS_FLIX_ORIGINS', 'http://localhost:3000').split(',')
+    if origin.strip()
+]
+CORS(app, origins=CORS_ORIGINS, allow_headers='Content-Type')
 
-try:
-    stockfish_service = StockfishService.build(
-        path='/opt/homebrew/bin/stockfish')
-    # stockfish_service = StockfishService.build(path='/usr/local/bin/stockfish')
-except Exception as e:
-    stockfish_service = StockfishService.build(
-        path='/opt/homebrew/bin/stockfish')
+stockfish_path = (
+    os.environ.get('STOCKFISH_PATH')
+    or shutil.which('stockfish')
+    or '/opt/homebrew/bin/stockfish'
+)
+stockfish_service = StockfishService.build(path=stockfish_path)
 eval_handler = EvaluationHandler.build(stockfish_service)
 
 
@@ -24,7 +31,7 @@ def test_server():
 
 @app.route('/reset', methods=['POST'])
 def reset():
-    stockfish_service.build(path='/opt/homebrew/bin/stockfish')
+    stockfish_service.reset()
     return jsonify({'message': 'Stockfish reset'})
 
 
@@ -69,4 +76,8 @@ def calculate_previews():
 
 
 if __name__ == '__main__':
-    app.run(port=5000, debug=True)
+    app.run(
+        host='0.0.0.0',
+        port=int(os.environ.get('PORT', '5000')),
+        debug=os.environ.get('FLASK_DEBUG') == '1',
+    )

@@ -1,3 +1,4 @@
+import os
 import threading
 from stockfish import Stockfish
 
@@ -9,24 +10,31 @@ class StockfishService:
 
     @staticmethod
     def build(path):
-        try:
-            fish = Stockfish(
-                path=path,
-                depth=10,
-            )
-            fish.update_engine_parameters(
-                {
-                    "Hash": 2048,
-                    "Threads": 4,
-                    "Minimum Thinking Time": 10,
-                }
-            )
-            return StockfishService(stockfish=fish)
-        except Exception as e:
-            print(e)
+        fish = Stockfish(path=path, depth=10)
+        fish.update_engine_parameters(
+            {
+                "Hash": int(os.environ.get("STOCKFISH_HASH_MB", "128")),
+                "Threads": int(os.environ.get("STOCKFISH_THREADS", "2")),
+                "Minimum Thinking Time": 10,
+            }
+        )
+        return StockfishService(stockfish=fish)
 
     def get_stockfish(self):
         return self.fish
+
+    def reset(self):
+        self.fish.reset_engine_parameters()
+        self.fish.update_engine_parameters(
+            {
+                "Hash": int(os.environ.get("STOCKFISH_HASH_MB", "128")),
+                "Threads": int(os.environ.get("STOCKFISH_THREADS", "2")),
+                "Minimum Thinking Time": 10,
+            }
+        )
+        self.fish.set_fen_position(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        )
 
     def acquire_lock(self):
         self.lock.acquire()
