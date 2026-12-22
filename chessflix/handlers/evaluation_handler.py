@@ -36,7 +36,7 @@ class EvaluationHandler:
         score, _ = self.assessment(board)
         return {'evaluation': score['value'], 'score': score, 'radar_features': self.radar.features(board)}
 
-    def game(self, board, moves):
+    def game(self, board, moves, after_ply=0):
         validation_board = board.copy()
         parsed_moves = []
         for index, text in enumerate(moves):
@@ -51,14 +51,18 @@ class EvaluationHandler:
 
         score, line = self.assessment(board)
         yield 'start', score
-        for move in parsed_moves:
+        for move in parsed_moves[:after_ply]:
+            board.push(move)
+        if after_ply and after_ply < len(parsed_moves):
+            _, line = self.assessment(board)
+        for ply, move in enumerate(parsed_moves[after_ply:], start=after_ply + 1):
             before = board.copy(stack=False)
             preferred = [step.uci() for step in line]
             board.push(move)
             score, line = self.assessment(board)
             title, detail = narrate(before, move, board, line[0] if line else None)
             yield 'ply', {
-                'evaluation': score['value'], 'score': score, 'radar_features': self.radar.features(board),
+                'ply': ply, 'evaluation': score['value'], 'score': score, 'radar_features': self.radar.features(board),
                 'story': {'title': title, 'detail': detail, 'preferred': preferred,
                           'reply': [step.uci() for step in line]},
             }

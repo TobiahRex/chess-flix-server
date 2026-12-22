@@ -33,7 +33,10 @@ def analyze(handler, kind, data):
         moves = data.get('moves')
         if not isinstance(moves, list) or not all(isinstance(move, str) for move in moves):
             raise ValueError('Provide a list of UCI moves.')
-        yield from handler.game(board, moves)
+        after_ply = data.get('afterPly', 0)
+        if type(after_ply) is not int or not 0 <= after_ply <= len(moves):
+            raise ValueError('afterPly must be a whole number within the move history.')
+        yield from handler.game(board, moves, after_ply)
     elif kind in ('previews', 'candidates'):
         length = option(data, 'depth', 40)
         moves = handler.candidates(board, option(data, 'previewCount', 6))

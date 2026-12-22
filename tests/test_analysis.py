@@ -57,6 +57,16 @@ class AnalysisTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'ply 1'):
                 self.events('game', fen=chess.STARTING_FEN, moves=[move])
 
+    def test_resume_game_preserves_history_and_original_ply_numbers(self):
+        moves = ['g1f3', 'g8f6', 'f3g1', 'f6g8'] * 4
+        full = self.events('game', fen=chess.STARTING_FEN, moves=moves)
+        resumed = self.events('game', fen=chess.STARTING_FEN, moves=moves, afterPly=14)
+        self.assertEqual(resumed, [full[0], *full[-2:]])
+        self.assertEqual([item['ply'] for _, item in resumed[1:]], [15, 16])
+        self.assertEqual(resumed[-1][1]['story']['reply'], [])
+        with self.assertRaisesRegex(ValueError, 'afterPly'):
+            self.events('game', fen=chess.STARTING_FEN, moves=moves, afterPly=17)
+
     def test_story_and_engine_evidence_share_the_correct_root(self):
         board = chess.Board()
         moves = ['f2f3', 'e7e5', 'g2g4', 'd8h4']

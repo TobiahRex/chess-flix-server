@@ -20,6 +20,8 @@ The default port is 5001. Set `STOCKFISH_PATH`, `STOCKFISH_HASH_MB`, `STOCKFISH_
 
 Scores are from White’s perspective. Centipawn scores use `type: cp`. A mate score includes the winner and signed distance, with zero indicating checkmate on the board. The twelve radar features are normalized position heuristics. Their reference statistics were computed from 984 standard games in a 1,000-game archive sample.
 
+Clients with an evaluated game prefix can pass its length as `afterPly` with the full move history. The game response includes the starting score and only the remaining evaluations. Each streamed ply carries its original one-based move index. The engine still sees the full repetition history.
+
 Run `go test -race ./...` for the reactive coordinator and `PYTHONPATH=chessflix .venv/bin/python -m unittest discover -s tests` for the real-engine cases. Offline calibration and plotting use `requirements-plot.txt` and the module `services.radar_training` with `PYTHONPATH=chessflix`.
 
 ## Search latency and worker sizing
