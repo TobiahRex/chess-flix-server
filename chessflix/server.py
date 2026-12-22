@@ -1,4 +1,6 @@
 import os
+import re
+from functools import lru_cache
 from pathlib import Path
 
 import chess
@@ -107,6 +109,21 @@ def archive_month(year, month):
     if len(month) != 2 or not month.isascii() or not month.isdigit() or not 1 <= int(month) <= 12:
         abort(400, 'Invalid archive month.')
     return archive_data(f'{year}/{month}')
+
+
+@lru_cache(maxsize=256)
+def player_avatar(username):
+    return fetch_public_data(username).get('avatar')
+
+
+@app.get('/archive/players/<username>')
+def archive_player(username):
+    if not re.fullmatch(r'[a-zA-Z0-9_-]{1,50}', username):
+        abort(400, 'Invalid player name.')
+    try:
+        return jsonify(avatar=player_avatar(username.lower()))
+    except requests.RequestException:
+        abort(502, 'Chess.com could not load this player.')
 
 
 if __name__ == '__main__':
